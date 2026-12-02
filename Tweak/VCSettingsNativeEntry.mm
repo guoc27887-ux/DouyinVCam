@@ -178,7 +178,9 @@ static NSString *VCShortDescribe(id value) {
 
     NSArray *sections = nil;
     @try {
-        sections = [viewModel sectionDataArray];   // 经过 hook，读时即注入
+        // 抖音私有类没有头文件，objc_msgSend 直调（经过 hook，读时即注入）
+        sections = ((NSArray *(*)(id, SEL))objc_msgSend)(viewModel,
+                                                         @selector(sectionDataArray));
     } @catch (NSException *e) {
         sections = nil;
     }
@@ -280,14 +282,14 @@ static NSArray *VCSettings_sectionDataArrayHook(id self, SEL _cmd) {
     return YES;
 }
 
-/// 把 template 的安全属性克隆到 target（同类或同接口时用）。
-+ (void)cloneSafePropertiesFrom:(id)template to:(id)target {
-    if (!template || !target) return;
-    for (NSString *name in VCAllPropertyNames([template class])) {
+/// 把 tpl 的安全属性克隆到 target（同类或同接口时用）。
++ (void)cloneSafePropertiesFrom:(id)tpl to:(id)target {
+    if (!tpl || !target) return;
+    for (NSString *name in VCAllPropertyNames([tpl class])) {
         if (![self propertySafeToClone:name]) continue;
-        if (VCPropertyIsReadOnly([template class], name)) continue;
+        if (VCPropertyIsReadOnly([tpl class], name)) continue;
         if (!VCObjectHasProperty(target, name)) continue;
-        id value = VCSafeGet(template, name);
+        id value = VCSafeGet(tpl, name);
         if (value) VCSafeSet(target, name, value);
     }
 }
@@ -327,18 +329,18 @@ static NSArray *VCSettings_sectionDataArrayHook(id self, SEL _cmd) {
     return result;
 }
 
-+ (id)buildOurItemWithTemplate:(id)template {
++ (id)buildOurItemWithTemplate:(id)tpl {
     id item = nil;
 
     // 路线 1：copy 现有条目（DY778 同类模型通常可 copy）。
-    if (template) {
-        @try { item = [template copy]; } @catch (NSException *e) { item = nil; }
-        if (item && [item class] != [template class]) item = nil;
+    if (tpl) {
+        @try { item = [tpl copy]; } @catch (NSException *e) { item = nil; }
+        if (item && [item class] != [tpl class]) item = nil;
     }
     // 路线 2：alloc/init + 克隆安全属性。
-    if (!item && template) {
-        @try { item = [[[template class] alloc] init]; } @catch (NSException *e) { item = nil; }
-        if (item) [self cloneSafePropertiesFrom:template to:item];
+    if (!item && tpl) {
+        @try { item = [[[tpl class] alloc] init]; } @catch (NSException *e) { item = nil; }
+        if (item) [self cloneSafePropertiesFrom:tpl to:item];
     }
     // 路线 3：直接 alloc AWESettingItemModel，只设最少字段。
     if (!item) {
