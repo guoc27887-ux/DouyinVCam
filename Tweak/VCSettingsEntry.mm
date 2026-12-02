@@ -2,11 +2,14 @@
 //  VCSettingsEntry.mm
 //  DouyinVCam
 //
-//  识别判据（组合，缺一不可才插入）：
-//    1. 控制器类名包含 "Setting"
-//    2. 导航标题（navigationItem.title / title）恰为「设置」
-//    3. view 层级里能找到 UITableView
-//  命中与未命中（类名含 Setting 但标题/表格不符）都会记一条探针日志，
+//  识别判据（满足任一即插入）：
+//    A. 精确规则（0.0.3 起，真机探针实测）：控制器类名恰为
+//       LCSettingViewController（抖音设置主页，其 title 是内部名
+//       "LoadControl"，不是「设置」，0.0.2 被标题判据挡掉），
+//       且 view 层级里能找到 UITableView —— 不再要求 title。
+//    B. 通用兜底：控制器类名包含 "Setting"、导航标题恰为「设置」、
+//       且 view 层级里能找到 UITableView。
+//  命中与未命中（类名含 Setting 但两条规则都不符）都会记一条探针日志，
 //  同一进程内相同探针只记一次。
 //
 //  插入方式求稳：不碰抖音自己的 dataSource/delegate，只往
@@ -21,7 +24,7 @@
 #import "VCLog.h"
 #import <objc/runtime.h>
 
-static NSString * const kVCamEntryVersion = @"0.0.2";
+static NSString * const kVCamEntryVersion = @"0.0.3";
 static char kVCamInjectedKey;
 
 static const CGFloat kCardHeight     = 52.0;
@@ -57,6 +60,9 @@ static const CGFloat kCardSideMargin = 16.0;
     NSString *title = vc.navigationItem.title ?: vc.title;
     UITableView *table = [self findTableViewInView:vc.view];
     BOOL titleMatch = [title isEqualToString:@"设置"];
+    // 精确规则：LCSettingViewController + 有 table 即命中（title 是内部名，不查）。
+    BOOL exactMatch = [className isEqualToString:@"LCSettingViewController"] && table != nil;
+    BOOL hit = exactMatch || (titleMatch && table);
 
     NSString *tableDesc = @"(无)";
     if (table) {
@@ -67,7 +73,7 @@ static const CGFloat kCardSideMargin = 16.0;
     }
     NSString *probe = [NSString stringWithFormat:@"vc=%@ title=%@ table=%@ hit=%@",
         className, title ?: @"(nil)", tableDesc,
-        (titleMatch && table) ? @"YES" : @"NO"];
+        hit ? @"YES" : @"NO"];
     static NSString *sLastProbe = nil;
     if (![probe isEqualToString:sLastProbe]) {
         sLastProbe = [probe copy];
@@ -75,7 +81,7 @@ static const CGFloat kCardSideMargin = 16.0;
         [VCDiagnostics recordSettingsProbe:probe];
     }
 
-    if (titleMatch && table) {
+    if (hit) {
         [self injectCardIntoTableView:table];
     }
 }
