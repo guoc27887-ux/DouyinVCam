@@ -8,6 +8,9 @@
 //     setSampleBufferDelegate:queue: → 交给 VCHookInstaller 动态挂钩 delegate 类
 //   - AVCaptureSession 起停时复位解码器 / 预热音轨
 //   - UINavigationBar 初始化时装三指双击手势（悬浮按钮）
+//   - UIViewController viewDidAppear 时由 VCSettingsEntry 侦测抖音
+//     「设置」主页，命中后往其 tableHeaderView 叠一张插件入口卡片
+//     （0.0.2 新增；悬浮按钮 / 三指双击 / 系统设置页入口保持不变）
 //
 // 微信版（WeChatVCam）里针对微信私有类的麦克风 PCM 替换
 //（AUAudioDevice / VOIPMgr / VOIPCSMgr / MMConfSDKAudioMgr 的 AudioDevPutData:）
@@ -29,6 +32,7 @@
 #import "VCAudioMixer.h"
 #import "VCHookInstaller.h"
 #import "VCFloatingButton.h"
+#import "VCSettingsEntry.h"
 #import "VCPicker.h"
 #import "VCLog.h"
 #import "VCDiagnostics.h"
@@ -110,6 +114,15 @@ static char gManagedSessionKey;
 }
 %end
 
+// 设置页入口：VCSettingsEntry 内部先按类名（含 "Setting"）廉价预筛，
+// 再节流做标题/表格校验，非设置页几乎零开销。
+%hook UIViewController
+- (void)viewDidAppear:(BOOL)animated {
+    %orig;
+    [VCSettingsEntry handleViewDidAppear:self];
+}
+%end
+
 %end  // %group VCamHooks
 
 #pragma mark - 入口
@@ -125,7 +138,7 @@ static void VCBootstrap(void) {
     [VCVideoStore importStagedVideoIfNeeded];
     [VCFloatingButton installGestureIfNeeded];
     VCLogAlways(@"已加载 v%d.%d.%d  视频=%@",
-               1, 0, 20,
+               0, 0, 2,
                [VCVideoStore hasVideo] ? [VCVideoStore videoPath] : @"(未选择)");
 }
 

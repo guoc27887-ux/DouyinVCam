@@ -47,6 +47,19 @@ static void VCCollectVideoViews(UIView *view, NSMutableArray<NSString *> *lines,
     });
 }
 
++ (void)recordSettingsProbe:(NSString *)info {
+    if (!info.length) return;
+    static dispatch_queue_t queue;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ queue = dispatch_queue_create("com.vcam.settings.probe", DISPATCH_QUEUE_SERIAL); });
+    NSString *entry = [NSString stringWithFormat:@"%@ %@", [NSDate date], info];
+    dispatch_async(queue, ^{
+        NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:@"com.sahil.douyinvcam"];
+        [defaults setObject:entry forKey:@"settingsPageProbe"];
+        [defaults synchronize];
+    });
+}
+
 + (instancetype)sharedDiagnostics {
     static VCDiagnostics *shared = nil;
     static dispatch_once_t once;
@@ -86,7 +99,7 @@ static NSString *VCFourCC(uint32_t v) {
 
 - (NSString *)report {
     NSMutableString *s = [NSMutableString string];
-    [s appendFormat:@"DouyinVCam 0.0.1 诊断（本次抖音进程累计）\n"];
+    [s appendFormat:@"DouyinVCam 0.0.2 诊断（本次抖音进程累计）\n"];
     [s appendFormat:@"进程: %@\n", [NSBundle mainBundle].bundleIdentifier ?: @"?"];
     [s appendFormat:@"开关: enabled=%d mirror=%d rot=%ld scale=%ld voipOnly=%d replaceBuiltin=%d\n",
         [VCSettings sharedSettings].enabled,
@@ -142,6 +155,9 @@ static NSString *VCFourCC(uint32_t v) {
     NSString *checkpoint = [[[NSUserDefaults alloc] initWithSuiteName:@"com.sahil.douyinvcam"]
                             stringForKey:@"lastCallCheckpoint"];
     if (checkpoint.length) [s appendFormat:@"上次通话阶段: %@\n", checkpoint];
+    NSString *settingsProbe = [[[NSUserDefaults alloc] initWithSuiteName:@"com.sahil.douyinvcam"]
+                            stringForKey:@"settingsPageProbe"];
+    if (settingsProbe.length) [s appendFormat:@"设置页探测: %@\n", settingsProbe];
     if ([NSThread isMainThread]) {
         NSMutableArray<NSString *> *views = [NSMutableArray array];
         NSUInteger visited = 0;
