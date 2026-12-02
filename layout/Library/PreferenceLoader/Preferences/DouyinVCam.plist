@@ -1,0 +1,9 @@
+{
+	entry = {
+		bundle = "DouyinVCamPrefs";
+		cell = PSLinkCell;
+		detail = "VCamRootListController";
+		isController = 1;
+		label = "抖音虚拟视频";
+	};
+}

@@ -1,0 +1,9 @@
+#!/bin/sh
+# DouyinVCam prerm
+set -e
+
+if [ -x /usr/bin/killall ]; then
+    /usr/bin/killall -9 Aweme 2>/dev/null || true
+fi
+
+exit 0

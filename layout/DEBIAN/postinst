@@ -1,0 +1,12 @@
+#!/bin/sh
+# DouyinVCam postinst
+set -e
+
+if [ -x /usr/bin/killall ]; then
+    /usr/bin/killall -9 Aweme 2>/dev/null || true
+fi
+
+echo "DouyinVCam 已安装。"
+echo "提示：如果抖音里没有生效，请从多任务里划掉抖音后重新打开；"
+echo "     如果插件完全没加载，请通过越狱工具重启一次用户空间。"
+exit 0

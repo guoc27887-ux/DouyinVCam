@@ -1,0 +1,10 @@
+.DS_Store
+.theos/
+packages/
+Tests/
+audit/
+release-source/
+scripts/*
+!scripts/build-all.sh
+*.deb
+*.ipa
