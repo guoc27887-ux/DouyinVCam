@@ -9,8 +9,10 @@
 //  自己的一节（条目标识 "DY778.Settings"，点开自家设置页）。
 //
 //  本类 hook AWESettingsViewModel 的 -sectionDataArray 读取路径：
-//  每次读到数组时先扫描判重，没有我们的条目就构造一节追加进去
+//  每次读到数组时先扫描判重，没有我们的条目就构造一节插入进去
 // （标识 "DouyinVCam.Settings"，cellTappedBlock 打开现有菜单）。
+//  0.0.6 起我们的节固定放在 index 1（第一节保留原位）；
+//  已在数组里但位置不对时挪过去，不重复加。
 //  所有抖音私有类的访问都走运行时自省 + @try，属性存在才设，宁可少设不可崩。
 //  首次拿到非空数组时把第一个 section / item 的类名、属性清单和
 //  主要属性值写进探针历史（VCDiagnostics recordSettingsProbe），

@@ -34,7 +34,7 @@
 #import "VCLog.h"
 #import <objc/runtime.h>
 
-static NSString * const kVCamEntryVersion = @"0.0.5";
+static NSString * const kVCamEntryVersion = @"0.0.6";
 static char kVCamInjectedKey;
 static char kVCamCardContainerKey;
 static char kVCamOriginalHeaderKey;

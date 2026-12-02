@@ -38,8 +38,11 @@ static VCSectionDataArrayIMP gOrigSectionDataArray = NULL;
 static NSArray *VCSettings_sectionDataArrayHook(id self, SEL _cmd);
 
 @interface VCSettingsNativeEntry (Internal)
-/// sectionDataArray 的 hook 读到数组后调用：判重、必要时构造并追加我们的一节。
+/// sectionDataArray 的 hook 读到数组后调用：判重、必要时构造我们的一节并放到顶部
+/// （0.0.6 起固定 index 1；已有但位置不对就挪过去，不重复加）。
 + (NSArray *)injectIntoSectionDataArray:(NSArray *)sections;
+/// 我们的条目所在 section 的下标；不在数组里返回 -1。
++ (NSInteger)indexOfOurSectionInSections:(NSArray *)sections;
 @end
 
 #pragma mark - 运行时小工具
@@ -202,9 +205,24 @@ static NSArray *VCSettings_sectionDataArrayHook(id self, SEL _cmd) {
             gSchemaDumped = YES;
             [self dumpSchemaForSections:sections];
         }
-        if ([self arrayContainsOurItem:sections]) {
+        // 0.0.6：我们的节固定放在 index 1，第一节保留原位（可能是搜索/头部区）。
+        // 新插入时下标 = MIN(1, count)：空数组插 0，只有一节时插 1（即末尾）。
+        // 已在数组里时目标下标 = MIN(1, count-1)：count 含我们的节，
+        // count>=2 时目标是 1，count==1 时只能是 0（已在位）。
+        NSInteger ourIndex = [self indexOfOurSectionInSections:sections];
+        if (ourIndex >= 0) {
             gNativeEverSucceeded = YES;
-            return sections;
+            NSUInteger target = sections.count >= 2 ? 1 : 0;
+            if ((NSUInteger)ourIndex == target) return sections;
+            id ourSection = sections[(NSUInteger)ourIndex];
+            NSMutableArray *work = [sections isKindOfClass:[NSMutableArray class]]
+                ? (NSMutableArray *)sections : [sections mutableCopy];
+            [work removeObjectAtIndex:(NSUInteger)ourIndex];
+            [work insertObject:ourSection atIndex:MIN(target, work.count)];
+            VCLogAlways(@"设置页原生入口: 已把我们的节从 index %ld 挪到 index %lu%@",
+                        (long)ourIndex, (unsigned long)target,
+                        work == sections ? @"" : @"（副本）");
+            return work;
         }
         id section = [self buildOurSectionWithTemplateSections:sections];
         if (!section) {
@@ -212,14 +230,30 @@ static NSArray *VCSettings_sectionDataArrayHook(id self, SEL _cmd) {
             return sections;
         }
         gNativeEverSucceeded = YES;
+        NSUInteger insertIndex = MIN((NSUInteger)1, sections.count);
         if ([sections isKindOfClass:[NSMutableArray class]]) {
-            [(NSMutableArray *)sections addObject:section];
-            VCLogAlways(@"设置页原生入口: 已往 sectionDataArray 原地追加一节");
+            [(NSMutableArray *)sections insertObject:section atIndex:insertIndex];
+            VCLogAlways(@"设置页原生入口: 已往 sectionDataArray index %lu 原地插入一节",
+                        (unsigned long)insertIndex);
             return sections;
         }
-        VCLogAlways(@"设置页原生入口: 已以副本方式追加一节（数组不可变）");
-        return [sections arrayByAddingObject:section];
+        NSMutableArray *copy = [sections mutableCopy];
+        [copy insertObject:section atIndex:MIN(insertIndex, copy.count)];
+        VCLogAlways(@"设置页原生入口: 已以副本方式在 index %lu 插入一节（数组不可变）",
+                    (unsigned long)insertIndex);
+        return copy;
     }
+}
+
++ (NSInteger)indexOfOurSectionInSections:(NSArray *)sections {
+    for (NSUInteger i = 0; i < sections.count; i++) {
+        id items = VCSafeGet(sections[i], @"itemArray");
+        if (![items isKindOfClass:[NSArray class]]) continue;
+        for (id item in (NSArray *)items) {
+            if ([self itemIsOurs:item]) return (NSInteger)i;
+        }
+    }
+    return -1;
 }
 
 #pragma mark 判重
