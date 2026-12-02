@@ -1,6 +1,6 @@
 Package: com.sahil.douyinvcam
 Name: 抖音虚拟视频 VCam
-Version: 0.0.3
+Version: 0.0.4
 Architecture: iphoneos-arm64
 Description: 抖音视频通话虚拟摄像头：从相册选一段本地视频，私信视频通话时用它替换摄像头画面。支持分辨率与方向适配以及分组设置菜单。基于开源项目 WeChatVCam（微信版）移植，抖音版 v1 只替换画面。
 Maintainer: Sahil

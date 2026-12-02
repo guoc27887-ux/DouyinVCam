@@ -3,14 +3,17 @@
 //  DouyinVCam
 //
 //  识别判据（满足任一即插入）：
-//    A. 精确规则（0.0.3 起，真机探针实测）：控制器类名恰为
-//       LCSettingViewController（抖音设置主页，其 title 是内部名
-//       "LoadControl"，不是「设置」，0.0.2 被标题判据挡掉），
-//       且 view 层级里能找到 UITableView —— 不再要求 title。
+//    A. 精确规则（真机探针实测）：控制器类名恰为名单中的类，
+//       且 view 层级里能找到 UITableView —— 不查 title（这类页面的
+//       title 是内部名或 nil）。名单：
+//         - LCSettingViewController（0.0.3 探针：title="LoadControl"，
+//           0.0.2 被标题判据挡掉）
+//         - AWESettingsTableViewController（0.0.4 探针：title=nil，
+//           dataSource 是它自己，极可能才是主设置页）
 //    B. 通用兜底：控制器类名包含 "Setting"、导航标题恰为「设置」、
 //       且 view 层级里能找到 UITableView。
 //  命中与未命中（类名含 Setting 但两条规则都不符）都会记一条探针日志，
-//  同一进程内相同探针只记一次。
+//  同一进程内与上一条相同的探针不重复记；探针按历史列表保留最近 8 条。
 //
 //  插入方式求稳：不碰抖音自己的 dataSource/delegate，只往
 //  tableHeaderView 里叠一张卡片。原 header 已存在时用纵向容器把
@@ -24,7 +27,7 @@
 #import "VCLog.h"
 #import <objc/runtime.h>
 
-static NSString * const kVCamEntryVersion = @"0.0.3";
+static NSString * const kVCamEntryVersion = @"0.0.4";
 static char kVCamInjectedKey;
 
 static const CGFloat kCardHeight     = 52.0;
@@ -60,8 +63,9 @@ static const CGFloat kCardSideMargin = 16.0;
     NSString *title = vc.navigationItem.title ?: vc.title;
     UITableView *table = [self findTableViewInView:vc.view];
     BOOL titleMatch = [title isEqualToString:@"设置"];
-    // 精确规则：LCSettingViewController + 有 table 即命中（title 是内部名，不查）。
-    BOOL exactMatch = [className isEqualToString:@"LCSettingViewController"] && table != nil;
+    // 精确规则：名单内的设置页控制器 + 有 table 即命中（title 是内部名或 nil，不查）。
+    BOOL exactMatch = ([className isEqualToString:@"LCSettingViewController"] ||
+                       [className isEqualToString:@"AWESettingsTableViewController"]) && table != nil;
     BOOL hit = exactMatch || (titleMatch && table);
 
     NSString *tableDesc = @"(无)";

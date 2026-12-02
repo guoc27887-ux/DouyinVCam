@@ -77,7 +77,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (NSString *)report;
 + (void)recordCallCheckpoint:(NSString *)checkpoint;
 /// 记录抖音设置页探测结果（VC 类名 / 标题 / table 与 dataSource 类名），
-/// 落到 prefs suite，诊断报告里会带出，供设置页入口未命中时对位类名。
+/// 落到 prefs suite 的历史列表（最多最近 8 条），诊断报告里会全部带出，
+/// 供设置页入口未命中时对位类名。
 + (void)recordSettingsProbe:(NSString *)info;
 
 @end

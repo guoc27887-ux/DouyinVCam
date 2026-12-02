@@ -55,7 +55,14 @@ static void VCCollectVideoViews(UIView *view, NSMutableArray<NSString *> *lines,
     NSString *entry = [NSString stringWithFormat:@"%@ %@", [NSDate date], info];
     dispatch_async(queue, ^{
         NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:@"com.sahil.douyinvcam"];
+        // 兼容旧键：最后一条
         [defaults setObject:entry forKey:@"settingsPageProbe"];
+        // 历史列表：最多保留最近 8 条（旧在前、新在后）
+        NSMutableArray *history = [[defaults arrayForKey:@"settingsPageProbes"] mutableCopy];
+        if (!history) history = [NSMutableArray array];
+        [history addObject:entry];
+        while (history.count > 8) [history removeObjectAtIndex:0];
+        [defaults setObject:history forKey:@"settingsPageProbes"];
         [defaults synchronize];
     });
 }
@@ -99,7 +106,7 @@ static NSString *VCFourCC(uint32_t v) {
 
 - (NSString *)report {
     NSMutableString *s = [NSMutableString string];
-    [s appendFormat:@"DouyinVCam 0.0.3 诊断（本次抖音进程累计）\n"];
+    [s appendFormat:@"DouyinVCam 0.0.4 诊断（本次抖音进程累计）\n"];
     [s appendFormat:@"进程: %@\n", [NSBundle mainBundle].bundleIdentifier ?: @"?"];
     [s appendFormat:@"开关: enabled=%d mirror=%d rot=%ld scale=%ld voipOnly=%d replaceBuiltin=%d\n",
         [VCSettings sharedSettings].enabled,
@@ -155,9 +162,17 @@ static NSString *VCFourCC(uint32_t v) {
     NSString *checkpoint = [[[NSUserDefaults alloc] initWithSuiteName:@"com.sahil.douyinvcam"]
                             stringForKey:@"lastCallCheckpoint"];
     if (checkpoint.length) [s appendFormat:@"上次通话阶段: %@\n", checkpoint];
-    NSString *settingsProbe = [[[NSUserDefaults alloc] initWithSuiteName:@"com.sahil.douyinvcam"]
-                            stringForKey:@"settingsPageProbe"];
-    if (settingsProbe.length) [s appendFormat:@"设置页探测: %@\n", settingsProbe];
+    NSUserDefaults *probeDefaults = [[NSUserDefaults alloc] initWithSuiteName:@"com.sahil.douyinvcam"];
+    NSArray *probeHistory = [probeDefaults arrayForKey:@"settingsPageProbes"];
+    if (probeHistory.count) {
+        [s appendFormat:@"设置页探测（最近 %lu 条）:\n", (unsigned long)probeHistory.count];
+        for (id item in probeHistory) {
+            [s appendFormat:@"  %@\n", item];
+        }
+    } else {
+        NSString *settingsProbe = [probeDefaults stringForKey:@"settingsPageProbe"];
+        if (settingsProbe.length) [s appendFormat:@"设置页探测: %@\n", settingsProbe];
+    }
     if ([NSThread isMainThread]) {
         NSMutableArray<NSString *> *views = [NSMutableArray array];
         NSUInteger visited = 0;
