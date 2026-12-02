@@ -106,7 +106,7 @@ static NSString *VCFourCC(uint32_t v) {
 
 - (NSString *)report {
     NSMutableString *s = [NSMutableString string];
-    [s appendFormat:@"DouyinVCam 0.0.4 诊断（本次抖音进程累计）\n"];
+    [s appendFormat:@"DouyinVCam 0.0.5 诊断（本次抖音进程累计）\n"];
     [s appendFormat:@"进程: %@\n", [NSBundle mainBundle].bundleIdentifier ?: @"?"];
     [s appendFormat:@"开关: enabled=%d mirror=%d rot=%ld scale=%ld voipOnly=%d replaceBuiltin=%d\n",
         [VCSettings sharedSettings].enabled,

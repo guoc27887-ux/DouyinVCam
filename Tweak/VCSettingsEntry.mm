@@ -2,7 +2,7 @@
 //  VCSettingsEntry.mm
 //  DouyinVCam
 //
-//  识别判据（满足任一即插入）：
+//  识别判据（满足任一即处理）：
 //    A. 精确规则（真机探针实测）：控制器类名恰为名单中的类，
 //       且 view 层级里能找到 UITableView —— 不查 title（这类页面的
 //       title 是内部名或 nil）。名单：
@@ -15,20 +15,30 @@
 //  命中与未命中（类名含 Setting 但两条规则都不符）都会记一条探针日志，
 //  同一进程内与上一条相同的探针不重复记；探针按历史列表保留最近 8 条。
 //
-//  插入方式求稳：不碰抖音自己的 dataSource/delegate，只往
-//  tableHeaderView 里叠一张卡片。原 header 已存在时用纵向容器把
-//  原 header 挪到卡片下方，不覆盖；table 上打 associated 标记判重。
+//  插入方式（0.0.5 起）：
+//    - AWESettingsTableViewController 先试「原生数据层」注入
+//      （VCSettingsNativeEntry：往 AWESettingsViewModel.sectionDataArray
+//      里加一节，学 DY778 的做法）；成功就不用卡片，若此前已插过卡片则撤除，
+//      保证同一页面只有一个入口。
+//    - 原生没成功、或 LC 页（没有 viewModel 模型）时，退回卡片兜底：
+//      不碰抖音自己的 dataSource/delegate，只往 tableHeaderView 里叠一张
+//      卡片。原 header 已存在时用纵向容器把原 header 挪到卡片下方，不覆盖；
+//      table 上打 associated 标记判重。
 //  点卡片走悬浮按钮同一条路：[VCFloatingButton showMenu]。
 //
 
 #import "VCSettingsEntry.h"
+#import "VCSettingsNativeEntry.h"
 #import "VCFloatingButton.h"
 #import "VCDiagnostics.h"
 #import "VCLog.h"
 #import <objc/runtime.h>
 
-static NSString * const kVCamEntryVersion = @"0.0.4";
+static NSString * const kVCamEntryVersion = @"0.0.5";
 static char kVCamInjectedKey;
+static char kVCamCardContainerKey;
+static char kVCamOriginalHeaderKey;
+static char kVCamNativeActiveKey;
 
 static const CGFloat kCardHeight     = 52.0;
 static const CGFloat kCardTopPad     = 10.0;
@@ -75,9 +85,20 @@ static const CGFloat kCardSideMargin = 16.0;
             table.dataSource ? NSStringFromClass([table.dataSource class]) : @"(nil)",
             table.delegate ? NSStringFromClass([table.delegate class]) : @"(nil)"];
     }
+
+    // AWE 设置页先试原生数据层注入（0.0.5）；成功则不用卡片。
+    BOOL isAWEPage = [className isEqualToString:@"AWESettingsTableViewController"];
+    BOOL nativeOK = NO;
+    if (hit && isAWEPage) {
+        nativeOK = [VCSettingsNativeEntry ensureNativeEntryForSettingsViewController:vc];
+    }
+
     NSString *probe = [NSString stringWithFormat:@"vc=%@ title=%@ table=%@ hit=%@",
         className, title ?: @"(nil)", tableDesc,
         hit ? @"YES" : @"NO"];
+    if (isAWEPage) {
+        probe = [probe stringByAppendingFormat:@" native=%@", nativeOK ? @"YES" : @"NO"];
+    }
     static NSString *sLastProbe = nil;
     if (![probe isEqualToString:sLastProbe]) {
         sLastProbe = [probe copy];
@@ -85,7 +106,14 @@ static const CGFloat kCardSideMargin = 16.0;
         [VCDiagnostics recordSettingsProbe:probe];
     }
 
-    if (hit) {
+    if (!hit) return;
+    if (nativeOK) {
+        // 原生入口已生效：撤掉可能存在的卡片，保证只有一个入口，再刷新表格。
+        objc_setAssociatedObject(table, &kVCamNativeActiveKey, @YES,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [self removeCardFromTableView:table];
+        [table reloadData];
+    } else if (!objc_getAssociatedObject(table, &kVCamNativeActiveKey)) {
         [self injectCardIntoTableView:table];
     }
 }
@@ -133,7 +161,37 @@ static const CGFloat kCardSideMargin = 16.0;
         [container addSubview:existing];
     }
     table.tableHeaderView = container;
+    // 记下容器与原 header，原生注入后来成功时要能干净撤卡（见 removeCardFromTableView）。
+    objc_setAssociatedObject(table, &kVCamCardContainerKey, container,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(table, &kVCamOriginalHeaderKey,
+                             existing ?: (id)[NSNull null],
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     VCLogAlways(@"设置页入口卡片已插入 (table=%@)", NSStringFromClass([table class]));
+}
+
+/// 原生数据层注入成功后撤卡：把 tableHeaderView 还原成插入前的原 header。
++ (void)removeCardFromTableView:(UITableView *)table {
+    UIView *container = objc_getAssociatedObject(table, &kVCamCardContainerKey);
+    if (!container) return;
+    if (table.tableHeaderView == container) {
+        id original = objc_getAssociatedObject(table, &kVCamOriginalHeaderKey);
+        UIView *originalView = [original isKindOfClass:[UIView class]] ? (UIView *)original : nil;
+        if (originalView) {
+            // 原 header 当初被挪进容器并改过 origin，还原位置。
+            CGRect f = originalView.frame;
+            f.origin = CGPointMake(0, 0);
+            originalView.frame = f;
+        }
+        table.tableHeaderView = originalView;
+    }
+    objc_setAssociatedObject(table, &kVCamCardContainerKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(table, &kVCamOriginalHeaderKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(table, &kVCamInjectedKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    VCLogAlways(@"设置页入口卡片已撤除（原生入口生效）");
 }
 
 + (UIView *)buildCardWithWidth:(CGFloat)width {

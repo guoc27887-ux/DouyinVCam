@@ -9,8 +9,10 @@
 //   - AVCaptureSession 起停时复位解码器 / 预热音轨
 //   - UINavigationBar 初始化时装三指双击手势（悬浮按钮）
 //   - UIViewController viewDidAppear 时由 VCSettingsEntry 侦测抖音
-//     「设置」主页，命中后往其 tableHeaderView 叠一张插件入口卡片
-//     （0.0.2 新增；悬浮按钮 / 三指双击 / 系统设置页入口保持不变）
+//     「设置」主页：0.0.5 起先试原生数据层注入（VCSettingsNativeEntry
+//     往 AWESettingsViewModel.sectionDataArray 里加一节，学 DY778），
+//     没成功才往 tableHeaderView 叠插件入口卡片兜底，同一页面只有一个入口
+//     （悬浮按钮 / 三指双击 / 系统设置页入口保持不变）
 //
 // 微信版（WeChatVCam）里针对微信私有类的麦克风 PCM 替换
 //（AUAudioDevice / VOIPMgr / VOIPCSMgr / MMConfSDKAudioMgr 的 AudioDevPutData:）
@@ -138,7 +140,7 @@ static void VCBootstrap(void) {
     [VCVideoStore importStagedVideoIfNeeded];
     [VCFloatingButton installGestureIfNeeded];
     VCLogAlways(@"已加载 v%d.%d.%d  视频=%@",
-               0, 0, 2,
+               0, 0, 5,
                [VCVideoStore hasVideo] ? [VCVideoStore videoPath] : @"(未选择)");
 }
 

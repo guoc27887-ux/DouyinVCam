@@ -1,10 +1,13 @@
-# DouyinVCam 0.0.4
+# DouyinVCam 0.0.5
 
 DouyinVCam 是面向抖音 iOS 的视频通话虚拟摄像头插件，由开源项目
 [WeChatVCam](https://github.com/5hux1n/WeChatVCam)（微信版）移植而来。
 你可以从相册选择本地视频，在抖音私信视频通话中用它替换摄像头画面。
 抖音内的悬浮按钮（三指双击显示/隐藏）可打开设置，调整画面适配、旋转和发送镜像。
 iOS 系统设置也提供核心开关和选片入口。
+抖音「设置」页顶部也有入口：优先以原生方式往设置页的数据模型
+（AWESettingsViewModel 的 sectionDataArray）里注入一节「抖音虚拟视频」
+（与 DY778 等插件同法），注入不成功时才退回在列表头部叠一张入口卡片。
 
 ## 与微信版的区别
 
@@ -22,7 +25,7 @@ iOS 系统设置也提供核心开关和选片入口。
 
 ## 安装测试包
 
-只提供 Rootless（无根）包：`com.sahil.douyinvcam_0.0.4_iphoneos-arm64.deb`，
+只提供 Rootless（无根）包：`com.sahil.douyinvcam_0.0.5_iphoneos-arm64.deb`，
 安装后重新启动抖音。插件要求 iOS 15.0 或更新版本。
 
 ## 从源码构建

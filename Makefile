@@ -20,6 +20,7 @@ DouyinVCam_FILES = Tweak/DouyinVCam.xm \
                    Tweak/VCPicker.mm \
                    Tweak/VCFloatingButton.mm \
                    Tweak/VCSettingsEntry.mm \
+                   Tweak/VCSettingsNativeEntry.mm \
                    Tweak/VCDiagnostics.mm
 DouyinVCam_CFLAGS = -fobjc-arc -I$(THEOS_PROJECT_DIR) -I$(THEOS_PROJECT_DIR)/Tweak
 DouyinVCam_CCFLAGS = -std=c++17 -Wno-deprecated-declarations
